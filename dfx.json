@@ -1,0 +1,27 @@
+{
+  "canisters": {
+    "icp_token_backend": {
+      "candid": "src/icp_token_backend/icp_token_backend.did",
+      "package": "icp_token_backend",
+      "type": "rust"
+    },
+    "icp_token_frontend": {
+      "dependencies": [
+        "icp_token_backend"
+      ],
+      "source": [
+        "src/icp_token_frontend/dist"
+      ],
+      "type": "assets",
+      "workspace": "icp_token_frontend"
+    }
+  },
+  "defaults": {
+    "build": {
+      "args": "",
+      "packtool": ""
+    }
+  },
+  "output_env_file": ".env",
+  "version": 1
+}
