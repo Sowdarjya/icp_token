@@ -2,7 +2,16 @@ import React, { useState, useEffect } from "react";
 import { AuthClient } from "@dfinity/auth-client";
 import { Actor, HttpAgent } from "@dfinity/agent";
 import { Principal } from "@dfinity/principal";
-import { Wallet, Plus, Send, Gift, User, LogOut, Coins } from "lucide-react";
+import {
+  Wallet,
+  Plus,
+  Send,
+  Gift,
+  User,
+  LogOut,
+  Coins,
+  Users,
+} from "lucide-react";
 
 const CANISTER_ID =
   process.env.CANISTER_ID_ICP_TOKEN_BACKEND || "uxrrr-q7777-77774-qaaaq-cai";
@@ -14,12 +23,19 @@ const idlFactory = ({ IDL }) => {
     message: IDL.Text,
   });
 
+  const UserBalance = IDL.Record({
+    user: IDL.Principal,
+    balance: IDL.Nat,
+  });
+
   return IDL.Service({
     name: IDL.Func([], [IDL.Text], ["query"]),
     symbol: IDL.Func([], [IDL.Text], ["query"]),
     total_supply: IDL.Func([], [IDL.Nat], ["query"]),
     balance_of: IDL.Func([IDL.Principal], [IDL.Nat], ["query"]),
     creator: IDL.Func([], [IDL.Opt(IDL.Principal)], ["query"]),
+    get_all_users: IDL.Func([], [IDL.Vec(UserBalance)], ["query"]),
+    get_users_count: IDL.Func([], [IDL.Nat32], ["query"]),
     transfer: IDL.Func([IDL.Principal, IDL.Nat], [TransferResult], []),
     mint: IDL.Func([IDL.Principal, IDL.Nat], [TransferResult], []),
     claim_airdrop: IDL.Func([IDL.Nat], [TransferResult], []),
@@ -42,6 +58,9 @@ function App() {
   const [mintAmount, setMintAmount] = useState("");
   const [airdropAmount, setAirdropAmount] = useState("100");
   const [message, setMessage] = useState("");
+  const [allUsers, setAllUsers] = useState([]);
+  const [usersCount, setUsersCount] = useState(0);
+  const [showUsers, setShowUsers] = useState(false);
 
   useEffect(() => {
     initAuth();
@@ -79,6 +98,7 @@ function App() {
       });
       setBackend(backendActor);
       await loadTokenData(backendActor, identity.getPrincipal());
+      await loadUsersData(backendActor);
     }
   };
 
@@ -99,6 +119,7 @@ function App() {
         });
         setBackend(backendActor);
         await loadTokenData(backendActor, identity.getPrincipal());
+        await loadUsersData(backendActor);
         setLoading(false);
       },
       onError: (err) => {
@@ -119,6 +140,8 @@ function App() {
       setTokenName("");
       setTokenSymbol("");
       setMessage("");
+      setAllUsers([]);
+      setUsersCount(0);
     }
   };
 
@@ -140,6 +163,24 @@ function App() {
     }
   };
 
+  const loadUsersData = async (actor) => {
+    try {
+      const [users, count] = await Promise.all([
+        actor.get_all_users(),
+        actor.get_users_count(),
+      ]);
+      setAllUsers(
+        users.map((user) => ({
+          principal: user.user.toString(),
+          balance: Number(user.balance),
+        }))
+      );
+      setUsersCount(Number(count));
+    } catch (e) {
+      console.error("Error loading users data:", e);
+    }
+  };
+
   const handleAction = async (actionFn, ...args) => {
     if (!backend) return;
     setLoading(true);
@@ -149,9 +190,10 @@ function App() {
       setMessage(result.message);
       if (result.success) {
         await loadTokenData(backend, authClient.getIdentity().getPrincipal());
+        await loadUsersData(backend);
       }
     } catch (e) {
-      setMessage(`${actionFn.name} failed: ${e.message}`);
+      setMessage(`Action failed: ${e.message}`);
     }
     setLoading(false);
   };
@@ -203,8 +245,8 @@ function App() {
           </button>
         </div>
 
-        {/* Balances */}
-        <div className="grid md:grid-cols-2 gap-6 mb-6">
+        {/* Balances and Users Count */}
+        <div className="grid md:grid-cols-3 gap-6 mb-6">
           <div className="bg-white rounded-2xl shadow-lg p-6">
             <div className="flex items-center gap-3 mb-4">
               <Wallet className="h-8 w-8 text-green-600" />
@@ -227,6 +269,17 @@ function App() {
               {totalSupply.toLocaleString()} {tokenSymbol}
             </p>
           </div>
+          <div className="bg-white rounded-2xl shadow-lg p-6">
+            <div className="flex items-center gap-3 mb-4">
+              <Users className="h-8 w-8 text-purple-600" />
+              <h2 className="text-xl font-semibold text-gray-900">
+                Total Users
+              </h2>
+            </div>
+            <p className="text-3xl font-bold text-purple-600">
+              {usersCount.toLocaleString()}
+            </p>
+          </div>
         </div>
 
         {/* Message */}
@@ -241,6 +294,79 @@ function App() {
             {message}
           </div>
         )}
+
+        {/* Users List Toggle */}
+        <div className="mb-6">
+          <button
+            onClick={() => setShowUsers(!showUsers)}
+            className="bg-white rounded-2xl shadow-lg p-6 w-full flex items-center justify-between hover:shadow-xl transition duration-200"
+          >
+            <div className="flex items-center gap-3">
+              <Users className="h-6 w-6 text-indigo-600" />
+              <h3 className="text-lg font-semibold text-gray-900">
+                All Users & Balances ({usersCount})
+              </h3>
+            </div>
+            <div
+              className={`transform transition-transform duration-200 ${
+                showUsers ? "rotate-180" : ""
+              }`}
+            >
+              ▼
+            </div>
+          </button>
+
+          {showUsers && (
+            <div className="bg-white rounded-2xl shadow-lg mt-4 overflow-hidden">
+              <div className="max-h-96 overflow-y-auto">
+                {allUsers.length > 0 ? (
+                  <table className="w-full">
+                    <thead className="bg-gray-50 sticky top-0">
+                      <tr>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Principal ID
+                        </th>
+                        <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Balance ({tokenSymbol})
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="bg-white divide-y divide-gray-200">
+                      {allUsers.map((user, index) => (
+                        <tr
+                          key={user.principal}
+                          className={
+                            index % 2 === 0 ? "bg-white" : "bg-gray-50"
+                          }
+                        >
+                          <td className="px-6 py-4 whitespace-nowrap text-sm font-mono text-gray-900">
+                            <div className="flex items-center">
+                              {user.principal === principal && (
+                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800 mr-2">
+                                  You
+                                </span>
+                              )}
+                              <span title={user.principal}>
+                                {user.principal}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 text-right font-semibold">
+                            {user.balance.toLocaleString()}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                ) : (
+                  <div className="text-center py-8 text-gray-500">
+                    No users found
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
 
         {/* Actions */}
         <div className="grid lg:grid-cols-3 gap-6">
@@ -274,7 +400,7 @@ function App() {
                   BigInt(transferAmount)
                 )
               }
-              disabled={loading}
+              disabled={loading || !transferTo || !transferAmount}
               className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white font-semibold py-3 rounded-lg"
             >
               {loading ? "Processing..." : "Transfer"}
@@ -311,7 +437,7 @@ function App() {
                   BigInt(mintAmount)
                 )
               }
-              disabled={loading}
+              disabled={loading || !mintTo || !mintAmount}
               className="w-full bg-purple-600 hover:bg-purple-700 disabled:bg-purple-400 text-white font-semibold py-3 rounded-lg"
             >
               {loading ? "Processing..." : "Mint Tokens"}
@@ -337,7 +463,7 @@ function App() {
               onClick={() =>
                 handleAction(backend.claim_airdrop, BigInt(airdropAmount))
               }
-              disabled={loading}
+              disabled={loading || !airdropAmount}
               className="w-full bg-green-600 hover:bg-green-700 disabled:bg-green-400 text-white font-semibold py-3 rounded-lg"
             >
               {loading ? "Processing..." : "Claim Airdrop"}

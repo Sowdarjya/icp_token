@@ -25,6 +25,12 @@ pub struct TransferResult {
     pub message: String,
 }
 
+#[derive(CandidType, Deserialize)]
+pub struct UserBalance {
+    pub user: Principal,
+    pub balance: u128,
+}
+
 impl TransferResult {
     fn ok(msg: &str) -> Self {
         Self { success: true, message: msg.to_string() }
@@ -121,6 +127,24 @@ fn claim_airdrop(amount: u128) -> TransferResult {
     });
 
     TransferResult::ok(&format!("Airdropped {} tokens to you", amount))
+}
+
+#[query]
+fn get_all_users() -> Vec<UserBalance> {
+    BALANCES.with(|b| {
+        b.borrow()
+            .iter()
+            .map(|(principal, balance)| UserBalance {
+                user: *principal,
+                balance: *balance,
+            })
+            .collect()
+    })
+}
+
+#[query]
+fn get_users_count() -> u32 {
+    BALANCES.with(|b| b.borrow().len() as u32)
 }
 
 // Export Candid interface

@@ -3,10 +3,17 @@ type TransferResult = record {
   message : text;
 };
 
+type UserBalance = record {
+  user : principal;
+  balance : nat;
+};
+
 service : {
   balance_of : (principal) -> (nat) query;
   claim_airdrop : (nat) -> (TransferResult);
   creator : () -> (opt principal) query;
+  get_all_users : () -> (vec UserBalance) query;
+  get_users_count : () -> (nat32) query;
   mint : (principal, nat) -> (TransferResult);
   name : () -> (text) query;
   symbol : () -> (text) query;
