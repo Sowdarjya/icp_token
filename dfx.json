@@ -6,12 +6,8 @@
       "type": "rust"
     },
     "icp_token_frontend": {
-      "dependencies": [
-        "icp_token_backend"
-      ],
-      "source": [
-        "src/icp_token_frontend/dist"
-      ],
+      "dependencies": ["icp_token_backend"],
+      "source": ["src/icp_token_frontend/dist"],
       "type": "assets",
       "workspace": "icp_token_frontend"
     }
